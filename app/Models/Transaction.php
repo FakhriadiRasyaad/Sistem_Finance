@@ -48,10 +48,23 @@ class Transaction extends Model
     }
 
     public static function generateReferenceNo(string $type): string
-    {
-        $prefix = $type === 'income' ? 'INC' : 'EXP';
-        $date   = now()->format('Ymd');
-        $count  = self::where('type', $type)->whereDate('created_at', today())->count() + 1;
-        return "{$prefix}-{$date}-" . str_pad($count, 4, '0', STR_PAD_LEFT);
-    }
+{
+    $prefix = $type === 'income' ? 'INC' : 'EXP';
+    $date   = now()->format('Ymd');
+    
+    // Pakai withTrashed supaya nomor tidak duplikat meski ada yang dihapus
+    $count = self::withTrashed()
+                 ->where('type', $type)
+                 ->whereDate('created_at', today())
+                 ->count() + 1;
+    
+    // Pastikan tidak duplikat dengan loop
+    do {
+        $referenceNo = "{$prefix}-{$date}-" . str_pad($count, 4, '0', STR_PAD_LEFT);
+        $exists = self::withTrashed()->where('reference_no', $referenceNo)->exists();
+        if ($exists) $count++;
+    } while ($exists);
+    
+    return $referenceNo;
+}
 }
